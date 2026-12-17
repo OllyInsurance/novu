@@ -29,6 +29,10 @@ export class Webhook {
   private provider: IEmailProvider | ISmsProvider;
   private handler: IMailHandler | ISmsHandler;
 
+  // Olly patch (ENG-1144): true once a signing key verified this request. Only
+  // then are its bounces handed to Olly (olly-email-events.ts).
+  private signatureChecked = false;
+
   constructor(
     private createExecutionDetails: CreateExecutionDetails,
     private integrationRepository: IntegrationRepository,
@@ -82,6 +86,14 @@ export class Webhook {
 
     if (isSignatureVerificationEnabled) {
       await this.verifySignature(command, integration);
+      /*
+       * Olly patch (ENG-1144): upstream accepts an unsigned request when the
+       * integration has no signing key, so "verified" means verification ran
+       * AND a key was there to check against. Read from the same merge
+       * createProvider builds the provider from.
+       */
+      const merged = { ...integration.credentials, ...integration.configurations } as Record<string, unknown>;
+      this.signatureChecked = Boolean(merged.inboundWebhookSigningKey);
     }
 
     const events = await this.parseEvents(command, integration.providerId, channel);
@@ -164,6 +176,7 @@ export class Webhook {
       webhook: {
         ...command,
         providerId,
+        signatureChecked: this.signatureChecked,
       },
       webhookEvent: parsedEvent,
       channel,
