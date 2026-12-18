@@ -14,7 +14,7 @@
 # via --filter "{apps/webhook}...". Same output, fewer moving parts.
 #
 # Build (from the repo root; the tag is <novu release>-olly.<n>):
-#   docker build -f apps/webhook/Dockerfile.olly -t olly-novu-webhook:3.21.0-olly.1 .
+#   docker build -f apps/webhook/Dockerfile.olly -t olly-novu-webhook:3.21.0-olly.2 .
 #
 # Upstream now carries what earlier Olly builds patched in (since 3.18-3.21):
 # provider signature verification (Webhook.verifySignature, on unless the env
@@ -47,8 +47,10 @@
 #   headers) and webhookEvent.event (status, externalId, row).
 #
 # Base images and pnpm follow upstream's apps/webhook/Dockerfile at the release.
+# Exception: Node is pinned to 22.24.0 by digest (Node.js 9 Dec 2026 security release;
+# upstream 3.21.0 ships 22.23.5). Never go below 22.24.0 when following upstream.
 
-FROM node:22.23.5-alpine3.23 AS build
+FROM node:22.24.0-alpine3.24@sha256:c61d3350ca158f233d0089b94230c2225bbad04cf25d7c7b9f7dd1a113ff8a75 AS build
 RUN apk add --no-cache g++ make py3-pip
 ENV NX_DAEMON=false
 RUN npm --no-update-notifier --no-fund --global install pnpm@11.28.2
@@ -72,7 +74,7 @@ WORKDIR /usr/src/app
 RUN pnpm --filter @novu/webhook deploy --legacy --prod /usr/src/deploy
 
 # ---------- runtime ----------
-FROM node:22.23.5-alpine3.23 AS prod
+FROM node:22.24.0-alpine3.24@sha256:c61d3350ca158f233d0089b94230c2225bbad04cf25d7c7b9f7dd1a113ff8a75 AS prod
 ENV CI=true
 RUN npm --no-update-notifier --no-fund --global install pm2@6.0.14 \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
